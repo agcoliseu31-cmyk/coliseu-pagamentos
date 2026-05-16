@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COLISEU - Pagamentos</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f8f9fa;
+    --card: #ffffff;
+    --ink: #1a1a1a;
+    --ink-light: #666666;
+    --primary: #003399; 
+    --accent: #b85c00; 
+    --red: #b81c1c;
+    --red-bg: #fdf0f0;
+    --red-border: #f0b8b8;
+    --border: #e0e0e0;
+    --shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Barlow', sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--ink);
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px solid var(--primary);
+  }
+  .brand { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 22px; color: white; }
+  .brand em { color: var(--primary); font-style: normal; }
+  .admin-btn { color: #555; font-size: 11px; font-weight: 700; cursor: pointer; text-transform: uppercase; }
+
+  main { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: 30px 20px; }
+
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .intro-text { margin-bottom: 25px; }
+  .intro-text h2 { font-family: 'Barlow Condensed'; font-weight: 800; font-size: 28px; color: var(--ink); }
+  .intro-text p { font-size: 15px; color: var(--ink-light); }
+
+  .search-box { margin-bottom: 25px; }
+  .input-label { display: block; font-size: 11px; font-weight: 700; color: var(--primary); text-transform: uppercase; margin-bottom: 8px; }
+  
+  .input-group { display: flex; gap: 8px; }
+  .input-group input {
+    flex: 1;
+    padding: 14px 16px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 600;
+    font-size: 18px;
+    text-transform: uppercase;
+    outline: none;
+  }
+  .input-group input:focus { border-color: var(--primary); }
+  
+  .btn-search {
+    background: var(--primary);
+    color: white;
+    border: none;
+    padding: 0 20px;
+    border-radius: 8px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .result-card {
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  /* ERRO VERMELHO CRÍTICO */
+  .result-card.error {
+    background: var(--red-bg) !important;
+    border: 2px solid var(--red-border) !important;
+  }
+  .result-card.error .worker-name, .result-card.error .error-msg { color: var(--red); }
+
+  .card-stripe { position: absolute; top: 0; left: 0; right: 0; height: 5px; }
+  .worker-name { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 26px; text-transform: uppercase; margin-bottom: 10px; }
+  
+  .info-box { background: rgba(0,0,0,0.03); border-radius: 8px; padding: 12px; border: 1px solid rgba(0,0,0,0.05); }
+  .info-label { font-size: 10px; font-weight: 700; color: var(--ink-light); text-transform: uppercase; margin-bottom: 2px; }
+  .info-value { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px; }
+  
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .text-primary { color: var(--primary); }
+  .text-accent { color: var(--accent); }
+
+  /* Admin Panel */
+  .admin-panel { background: white; padding: 24px; border-radius: 12px; border: 1px solid var(--border); }
+  .btn-block { width: 100%; padding: 14px; border-radius: 6px; border: none; font-family: 'Barlow Condensed'; font-weight: 700; cursor: pointer; text-transform: uppercase; margin-top: 10px; }
+
+  .login-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+  .login-box { background: white; padding: 30px; border-radius: 12px; width: 100%; max-width: 320px; text-align: center; }
+  
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 10px 20px; border-radius: 30px; font-size: 12px; display: none; z-index: 999; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">COLISEU <em>- PAGAMENTOS</em></div>
+  <div class="admin-btn" onclick="openLogin()">Acesso Restrito</div>
+</header>
+
+<main>
+  <div id="page-worker" class="page active">
+    <div class="intro-text">
+      <h2>Olá! Consulte aqui.</h2>
+      <p>Digite seu nome abaixo para verificar o status.</p>
+    </div>
+
+    <div class="search-box">
+      <label class="input-label">Nome Completo</label>
+      <div class="input-group">
+        <input type="text" id="name-input" placeholder="EX: JOÃO SILVA" autocomplete="off" 
+               onkeyup="handleTyping()" oninput="this.value = this.value.toUpperCase()">
+        <button class="btn-search" onclick="handleSearch()">BUSCAR</button>
+      </div>
+      <div id="sync-status" style="font-size: 10px; color: #999; margin-top: 8px; text-align: right;">Sincronizando...</div>
+    </div>
+    
+    <div id="result-area"></div>
+  </div>
+
+  <div id="page-admin" class="page">
+    <div class="admin-panel">
+      <div class="info-value" style="margin-bottom:20px; border-bottom: 2px solid var(--primary); padding-bottom: 5px;">PAINEL DE CONTROLE</div>
+      
+      <div style="margin-bottom: 15px;">
+        <label class="input-label">Status da Lista</label>
+        <select id="cfg-list-open" style="width:100%; padding:12px; border-radius:6px; border:2px solid var(--border); font-family: 'Barlow'; font-weight: 600;">
+          <option value="1">LISTA ABERTA (ATIVO)</option>
+          <option value="0">FECHAMENTO (AVISO)</option>
+        </select>
+      </div>
+
+      <div style="margin-bottom: 20px;">
+        <label class="input-label">Alterar Senha de Acesso</label>
+        <input type="password" id="cfg-new-pass" placeholder="Nova senha" style="width:100%; padding:12px; border-radius:6px; border:2px solid var(--border);">
+      </div>
+
+      <button class="btn-block" style="background: var(--primary); color: white;" onclick="saveAdminConfig()">SALVAR CONFIGURAÇÕES</button>
+      <button class="btn-block" style="background: #eee; color: #666;" onclick="exitAdmin()">VOLTAR PARA CONSULTA</button>
+    </div>
+  </div>
+</main>
+
+<div class="login-overlay" id="login-overlay">
+  <div class="login-box">
+    <div class="info-value" style="margin-bottom:15px">ACESSO ADM</div>
+    <input type="password" id="login-pass" placeholder="Senha" style="width: 100%; padding: 12px; border-radius: 6px; border: 2px solid var(--border); margin-bottom: 15px; text-align: center;">
+    <button class="btn-block" style="background: var(--primary); color: white;" onclick="tryLogin()">ENTRAR</button>
+    <div style="margin-top: 15px; font-size: 12px; color: #999; cursor: pointer;" onclick="closeLogin()">CANCELAR</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ27jYsUbxLqWsxmjj0V9iXtmI_PPEcyuRRHc5fkYjEZpi7iMY3vVuuNiAVuoczUC7_tRywaqN8FQiW/pub?gid=0&single=true&output=csv';
+
+let sheetData = [];
+let globalD2Count = 0;
+let config = { listOpen: "1", pass: "admin123" };
+
+// Carregar config salva
+const saved = localStorage.getItem('coliseu_cfg');
+if (saved) config = JSON.parse(saved);
+
+async function fetchData() {
+  try {
+    const res = await fetch(SHEET_CSV + '?t=' + Date.now());
+    const text = await res.text();
+    const rows = text.split('\n').map(r => r.split(',').map(c => c.replace(/^"|"$/g, '').trim()));
+    
+    if(rows.length > 1) globalD2Count = parseInt(rows[1][3]) || 0;
+
+    sheetData = rows.slice(4).map((r, i) => ({
+      index: i + 4,
+      nome: (r[0] || r[1] || "").toUpperCase(),
+      isValido: !!r[0],
+      isPago: !!r[13],
+      banco: r[15] || "-",
+      data: r[11] || "-",
+      valor: r[2] || "0"
+    })).filter(x => x.nome.length > 2);
+
+    const d = new Date();
+    document.getElementById('sync-status').textContent = `Atualizado: ${d.getHours()}:${d.getMinutes().toString().padStart(2,'0')}`;
+  } catch (e) { console.error("Erro na planilha"); }
+}
+
+fetchData();
+setInterval(fetchData, 20000);
+
+function handleTyping() {
+  const term = document.getElementById('name-input').value.trim();
+  if (term.length >= 3) performSearch(term);
+  else document.getElementById('result-area').innerHTML = "";
+}
+
+function handleSearch() {
+  const term = document.getElementById('name-input').value.trim();
+  if (term.length < 3) return toast("Digite ao menos 3 letras");
+  performSearch(term);
+}
+
+function performSearch(term) {
+  const area = document.getElementById('result-area');
+  const matches = sheetData.filter(r => r.nome.includes(term));
+
+  if (config.listOpen === "0") {
+    area.innerHTML = `<div class="result-card"><div class="card-stripe" style="background:var(--accent)"></div><div class="info-value text-accent">LISTA EM FECHAMENTO</div><p style="font-size:13px; color:#666; margin-top:5px">Aguarde a atualização dos pagamentos de hoje.</p></div>`;
+    return;
+  }
+
+  if (matches.length === 0) {
+    area.innerHTML = `
+      <div class="result-card error">
+        <div class="card-stripe" style="background: var(--red);"></div>
+        <div class="worker-name">${term}</div>
+        <div class="error-msg">NOME NÃO ENCONTRADO</div>
+        <p style="font-size:12px; margin-top:5px">Verifique a grafia ou consulte o RH.</p>
+      </div>`;
+    return;
+  }
+
+  const p = matches[0];
+  const q = getQueue(p.nome);
+  render(p, q);
+}
+
+function getQueue(nome) {
+  let fila = sheetData.filter(r => r.isValido && !r.isPago).map(r => r.nome);
+  let unica = [...new Set(fila)];
+  let diff = unica.length - globalD2Count;
+  if (diff > 0) unica.splice(0, diff);
+  
+  let pos = unica.indexOf(nome);
+  let historico = sheetData.filter(r => r.nome === nome && r.isPago).sort((a,b) => b.index - a.index);
+  
+  return { pos, inFila: pos !== -1, historico };
+}
+
+function render(p, q) {
+  const area = document.getElementById('result-area');
+  let html = "";
+
+  if (q.inFila) {
+    const isVez = q.pos === 0;
+    html = `
+      <div class="result-card">
+        <div class="card-stripe" style="background: ${isVez ? 'var(--primary)' : 'var(--accent)'}"></div>
+        <div class="worker-name">${p.nome}</div>
+        <div class="info-value ${isVez ? 'text-primary' : 'text-accent'}" style="margin-bottom:15px">
+           ${isVez ? 'SUA VEZ! SENDO PAGO AGORA.' : 'VOCÊ ESTÁ NA FILA DE HOJE'}
+        </div>
+        <div class="grid-2">
+          <div class="info-box"><div class="info-label">POSIÇÃO</div><div class="info-value">${q.pos + 1}º</div></div>
+          <div class="info-box"><div class="info-label">NA FRENTE</div><div class="info-value">${q.pos}</div></div>
+        </div>
+      </div>`;
+  } else if (q.historico.length > 0) {
+    const ult = q.historico[0];
+    html = `
+      <div class="result-card">
+        <div class="card-stripe" style="background: var(--primary)"></div>
+        <div class="worker-name">${p.nome}</div>
+        <div class="info-value text-primary" style="margin-bottom:15px">PAGAMENTO CONCLUÍDO</div>
+        <div class="grid-2">
+          <div class="info-box"><div class="info-label">VALOR</div><div class="info-value">R$ ${ult.valor}</div></div>
+          <div class="info-box"><div class="info-label">DATA</div><div class="info-value">${ult.data}</div></div>
+        </div>
+        <div class="info-box" style="margin-top:10px"><div class="info-label">BANCO</div><div class="info-value">${ult.banco}</div></div>
+      </div>`;
+  }
+  area.innerHTML = html;
+}
+
+// ADMIN FUNCTIONS
+function openLogin() { document.getElementById('login-overlay').style.display = 'flex'; }
+function closeLogin() { document.getElementById('login-overlay').style.display = 'none'; }
+
+function tryLogin() {
+  if (document.getElementById('login-pass').value === config.pass) {
+    closeLogin();
+    document.getElementById('page-worker').classList.remove('active');
+    document.getElementById('page-admin').classList.add('active');
+  } else toast("Senha incorreta");
+}
+
+function saveAdminConfig() {
+  config.listOpen = document.getElementById('cfg-list-open').value;
+  const newP = document.getElementById('cfg-new-pass').value;
+  if (newP) config.pass = newP;
+  localStorage.setItem('coliseu_cfg', JSON.stringify(config));
+  toast("Configurações Salvas!");
+}
+
+function exitAdmin() {
+  document.getElementById('page-admin').classList.remove('active');
+  document.getElementById('page-worker').classList.add('active');
+}
+
+function toast(m) {
+  const t = document.getElementById('toast');
+  t.textContent = m; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3000);
+}
+</script>
+</body>
+</html>
